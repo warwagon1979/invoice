@@ -102,11 +102,12 @@
       margin-top: 20px;
       display: flex;
       justify-content: flex-end;
+      flex-wrap: wrap;
     }
 
     .bottom-summary table {
       width: 100%;
-      max-width: 300px;
+      max-width: 350px;
       font-size: 14px;
     }
 
@@ -149,6 +150,11 @@
 <body>
 
 <h1>Invoice</h1>
+<p>
+  <strong>R Country Computers</strong><br>
+  614 Lee Drive<br>
+  Le Mars, IA 51031
+</p>
 
 <div class="top-section">
   <div class="right">
@@ -158,13 +164,23 @@
 </div>
 
 <div class="input-row">
-  <label>Item:
-    <select id="itemSelect" onchange="handleItemChange()">
-      <option value="Travel">Travel</option>
-      <option value="Remote Assistance">Remote Assistance</option>
-      <option value="In-Home Service">In-Home Service</option>
-    </select>
-  </label>
+	<label>Item:
+	  <select id="itemSelect" onchange="handleItemChange()">
+		<option value="">-- Select or Enter Item --</option>
+		<option value="Travel">Travel</option>
+		<option value="Remote Assistance">Remote Assistance</option>
+		<option value="In-Home Service">In-Home Service</option>
+		<option value="Custom">Custom</option>
+	  </select>
+	</label>
+
+	<label id="customItemLabel" style="display: none;">Custom Item Name:
+	  <input type="text" id="customItemName" placeholder="e.g., Setup Fee" />
+	</label>
+
+	<label id="rateLabel" style="display: none;">Rate:
+	  <input type="number" step="0.01" id="customRate" placeholder="Enter rate" />
+	</label>
 
   <label>Qty:
     <input type="number" step="0.01" id="qty" />
@@ -202,6 +218,30 @@
   </table>
 </div>
 
+<!-- ───── Fee Calculator ───── -->
+<div class="bottom-summary">
+  <table>
+    <tr><td colspan="2"><strong>Fee Calculator</strong></td></tr>
+    <tr>
+      <td>Amount:</td>
+      <td><input type="number" id="feeAmount" placeholder="Enter original amount" oninput="calculateFee()" style="width: 100%"></td>
+    </tr>
+    <tr>
+      <td>Payment Type:</td>
+      <td>
+        <select id="feeType" onchange="calculateFee()" style="width: 100%">
+          <option value="Online">Online</option>
+          <option value="Card Present">Card Present</option>
+          <option value="PayPal">PayPal</option>
+        </select>
+      </td>
+    </tr>
+    <tr><td>Fees</td><td id="feeResult">$0.00</td></tr>
+    <tr><td>Total</td><td id="feeTotal">$0.00</td></tr>
+    <tr><td>Adjusted Original</td><td id="feeAdjusted">$0.00</td></tr>
+  </table>
+</div>
+
 <div class="print-button">
   <button onclick="window.print()">🖨️ Print Invoice</button>
 </div>
@@ -212,64 +252,129 @@
   const TRAVEL_RATE = 0.7;
   let grandTotal = 0;
 
-  function handleItemChange() {
-    const itemSel = document.getElementById('itemSelect').value;
-    const descBox = document.getElementById('desc');
-    if (itemSel === 'Travel') {
-      descBox.value = 'Travel';
-    } else if (descBox.value === 'Travel' || descBox.value.trim() === '') {
-      descBox.value = '';
-    }
-  }
+	function handleItemChange() {
+	  const itemSel = document.getElementById('itemSelect').value;
+	  const descBox = document.getElementById('desc');
+	  const customLabel = document.getElementById('customItemLabel');
+	  const rateLabel = document.getElementById('rateLabel');
 
-  function addRow() {
-    const item = document.getElementById('itemSelect').value;
-    const qty = parseFloat(document.getElementById('qty').value);
-    let desc = document.getElementById('desc').value.trim();
+	  if (itemSel === 'Travel') {
+		descBox.value = 'Travel';
+		customLabel.style.display = 'none';
+		rateLabel.style.display = 'none';
+	  } else if (itemSel === 'Custom') {
+		descBox.value = '';
+		customLabel.style.display = '';
+		rateLabel.style.display = '';
+	  } else {
+		descBox.value = '';
+		customLabel.style.display = 'none';
+		rateLabel.style.display = 'none';
+	  }
+	}
 
-    if (item === 'Travel' && desc === '') desc = 'Travel';
-    if (isNaN(qty) || qty <= 0 || !desc) {
-      alert('Enter valid quantity & description');
-      return;
-    }
+	function addRow() {
+	  let item = document.getElementById('itemSelect').value;
+	  const qty = parseFloat(document.getElementById('qty').value);
+	  let desc = document.getElementById('desc').value.trim();
 
-    const rate = item === 'Travel' ? TRAVEL_RATE : HOURLY_RATE;
-    const amount = qty * rate;
-    const tax = amount * TAX_RATE;
-    const total = amount + tax;
+	  if (isNaN(qty) || qty <= 0 || !desc) {
+		alert('Enter valid quantity & description');
+		return;
+	  }
 
-    const tbody = document.querySelector('#invoiceTable tbody');
-    const tr = tbody.insertRow();
-    tr.dataset.total = total.toString();
-    tr.insertCell().textContent = item;
-    tr.insertCell().textContent = qty.toFixed(2);
-    tr.insertCell().textContent = desc;
-    tr.insertCell().textContent = `$${rate.toFixed(2)}`;
-    tr.insertCell().textContent = `$${amount.toFixed(2)}`;
-    tr.insertCell().innerHTML = '<button onclick="deleteRow(this)">Delete</button>';
+	  let rate;
 
-    grandTotal += total;
-    updateTotals();
+	  if (item === 'Travel') {
+		rate = TRAVEL_RATE;
+		item = 'Travel';
+	  } else if (item === 'Custom') {
+		item = document.getElementById('customItemName').value.trim() || 'Custom';
+		rate = parseFloat(document.getElementById('customRate').value);
+		if (isNaN(rate) || rate <= 0) {
+		  alert('Enter a valid custom rate');
+		  return;
+		}
+	  } else {
+		rate = HOURLY_RATE;
+	  }
 
-    document.getElementById('qty').value = '';
-    document.getElementById('desc').value = '';
-    document.getElementById('itemSelect').value = 'Travel';
-    handleItemChange();
-  }
+	  const amount = qty * rate;
+	  const tax = amount * TAX_RATE;
+	  const total = amount + tax;
 
-  function deleteRow(btn) {
-    const tr = btn.closest('tr');
-    const rowTotal = parseFloat(tr.dataset.total);
-    grandTotal -= rowTotal;
-    tr.remove();
-    updateTotals();
-  }
+	  const tbody = document.querySelector('#invoiceTable tbody');
+	  const tr = tbody.insertRow();
+	  tr.dataset.total = total.toString();
+	  tr.insertCell().textContent = item;
+	  tr.insertCell().textContent = qty.toFixed(2);
+	  tr.insertCell().textContent = desc;
+	  tr.insertCell().textContent = `$${rate.toFixed(2)}`;
+	  tr.insertCell().textContent = `$${amount.toFixed(2)}`;
+	  tr.insertCell().innerHTML = '<button onclick="deleteRow(this)">Delete</button>';
+
+	  grandTotal += total;
+	  updateTotals();
+
+	  // Reset fields
+	  document.getElementById('qty').value = '';
+	  document.getElementById('desc').value = '';
+	  document.getElementById('itemSelect').value = '';
+	  document.getElementById('customItemName').value = '';
+	  document.getElementById('customRate').value = '';
+	  handleItemChange();
+	}
+
 
   function updateTotals() {
     const taxPart = grandTotal * (TAX_RATE / (1 + TAX_RATE));
     document.getElementById('taxAmount').textContent = `$${taxPart.toFixed(2)}`;
     document.getElementById('totalAmount').textContent = `$${grandTotal.toFixed(2)}`;
     document.getElementById('balanceDue').textContent = `$${grandTotal.toFixed(2)}`;
+  }
+
+  // Fee Calculator
+  const feeRates = {
+    "Online": { percent: 3.5, cents: 0.15 },
+    "Card Present": { percent: 2.60, cents: 0.15 },
+    "PayPal": { percent: 2.99, cents: 0.49 }
+  };
+
+  function calculateFee() {
+    const amount = parseFloat(document.getElementById("feeAmount").value);
+    const type = document.getElementById("feeType").value;
+
+    if (isNaN(amount) || amount <= 0) {
+      document.getElementById("feeResult").textContent = "$0.00";
+      document.getElementById("feeTotal").textContent = "$0.00";
+      document.getElementById("feeAdjusted").textContent = "$0.00";
+      return;
+    }
+
+    const percent = feeRates[type].percent / 100;
+    const cents = feeRates[type].cents;
+
+    let adjustedTotal = amount;
+    let iterations = 0;
+    const maxIterations = 100;
+    const tolerance = 0.01;
+    let fee = 0, totalWithFee = 0, adjustedOriginal = 0;
+
+    while (iterations < maxIterations) {
+      fee = +(adjustedTotal * percent + cents).toFixed(2);
+      totalWithFee = +(amount + fee).toFixed(2);
+      const secondFee = +(totalWithFee * percent + cents).toFixed(2);
+      adjustedOriginal = +(totalWithFee - secondFee).toFixed(2);
+
+      if (Math.abs(adjustedOriginal - amount) <= tolerance) break;
+
+      adjustedTotal = amount + fee;
+      iterations++;
+    }
+
+    document.getElementById("feeResult").textContent = `$${fee.toFixed(2)}`;
+    document.getElementById("feeTotal").textContent = `$${totalWithFee.toFixed(2)}`;
+    document.getElementById("feeAdjusted").textContent = `$${adjustedOriginal.toFixed(2)}`;
   }
 </script>
 
