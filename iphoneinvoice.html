@@ -133,11 +133,83 @@
       background: #218838;
     }
 
+    /* ─── Payable card (shown big for the customer) ─── */
+    .payable-button button {
+      padding: 12px 22px;
+      font-size: 18px;
+      background: #b30000;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    .payable-button {
+      margin-top: 20px;
+      text-align: center;
+    }
+
+    .payable-button button:hover {
+      background: #7d0000;
+    }
+
+    .payable-card {
+      position: fixed;
+      inset: 0;
+      z-index: 999;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      padding: 6vw;
+      background: #ffffff;
+      color: #000;
+      text-align: center;
+      overflow: auto;
+    }
+
+    .payable-card.visible {
+      display: flex;
+    }
+
+    .payable-company {
+      font-size: clamp(30px, 9vw, 68px);
+      font-weight: bold;
+      line-height: 1.15;
+      letter-spacing: 0.5px;
+    }
+
+    .payable-amount {
+      font-size: clamp(56px, 20vw, 170px);
+      font-weight: 900;
+      line-height: 1.1;
+      padding: 4px 12px;
+      border-top: 4px solid #000;
+      border-bottom: 4px solid #000;
+    }
+
+    .payable-close {
+      font-size: 22px;
+      font-weight: bold;
+      border: 2px solid #000;
+      background: #fff;
+      color: #000;
+      border-radius: 8px;
+      padding: 12px 22px;
+      cursor: pointer;
+    }
+
     @media print {
       .input-row,
       .right label,
       .print-button,
+      .payable-button,
       td button {
+        display: none !important;
+      }
+
+      .payable-card {
         display: none !important;
       }
 
@@ -242,6 +314,16 @@
   </table>
 </div>
 
+<div class="payable-button">
+  <button onclick="showPayable()">💱 Payable Total</button>
+</div>
+
+<div id="payableCard" class="payable-card">
+  <div class="payable-company" id="payableCompany">R Country Computers</div>
+  <div class="payable-amount" id="payableAmount">$0.00</div>
+  <button class="payable-close" onclick="hidePayable()">Hide ✕</button>
+</div>
+
 <div class="print-button">
   <button onclick="window.print()">🖨️ Print Invoice</button>
 </div>
@@ -325,12 +407,31 @@
 	  handleItemChange();
 	}
 
+  function deleteRow(btn) {
+    const tr = btn.closest('tr');
+    const removed = parseFloat(tr.dataset.total || '0');
+    tr.remove();
+    grandTotal = Math.max(0, +(grandTotal - removed).toFixed(2));
+    updateTotals();
+  }
 
   function updateTotals() {
     const taxPart = grandTotal * (TAX_RATE / (1 + TAX_RATE));
     document.getElementById('taxAmount').textContent = `$${taxPart.toFixed(2)}`;
     document.getElementById('totalAmount').textContent = `$${grandTotal.toFixed(2)}`;
     document.getElementById('balanceDue').textContent = `$${grandTotal.toFixed(2)}`;
+  }
+
+  // ───── Payable Total display (big text for the customer) ─────
+  function showPayable() {
+    const card = document.getElementById('payableCard');
+    document.getElementById('payableCompany').textContent = 'R Country Computers';
+    document.getElementById('payableAmount').textContent = `$${grandTotal.toFixed(2)}`;
+    card.classList.add('visible');
+  }
+
+  function hidePayable() {
+    document.getElementById('payableCard').classList.remove('visible');
   }
 
   // Fee Calculator
